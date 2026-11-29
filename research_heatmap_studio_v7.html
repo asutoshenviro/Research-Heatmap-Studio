@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Research Heatmap Studio</title>
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--ink:#16202a;--muted:#607080;--line:#d8dee5;--accent:#1f5fbf}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+body{min-height:100vh}
+.app{max-width:1500px;margin:auto;padding:14px}
+header{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+h1{font-size:21px;margin:0 0 4px;font-family:Georgia,"Times New Roman",serif}
+.sub{font-size:12px;color:var(--muted)}
+.workspace{display:grid;grid-template-columns:390px minmax(0,1fr);gap:12px;align-items:start}
+.controls{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.previewPanel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;position:sticky;top:10px;z-index:2}
+.section{border-top:1px solid #e6eaf0;padding-top:11px;margin-top:11px}
+.section:first-child{border-top:0;padding-top:0;margin-top:0}
+.section h2{font-size:13px;margin:0 0 8px}
+label{font-size:12px;color:#33404d;display:block}
+input,select,button,textarea{font:inherit}
+input[type=text],input[type=number],select,textarea{width:100%;border:1px solid #cbd4de;border-radius:7px;background:#fff;padding:7px 8px;color:#18212b}
+textarea{min-height:116px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+button{border:1px solid #c4ccd6;background:#fff;color:#18212b;border-radius:7px;padding:8px 11px;cursor:pointer}
+button:hover{background:#f3f6f9}
+button.primary{background:#1f5fbf;color:#fff;border-color:#1f5fbf}
+button.danger{color:#a11}
+.small{font-size:11px;color:var(--muted)}
+.check{display:flex;align-items:center;gap:6px;margin:5px 0}
+.check input{width:auto}
+.tableWrap{overflow:auto;border:1px solid #d5dce4;border-radius:7px;max-height:270px}
+table{border-collapse:collapse;width:max-content;min-width:100%;font-size:11px}
+th,td{border:1px solid #dce2e8;padding:0}
+th{background:#f5f7f9;position:sticky;top:0;z-index:1;font-weight:700}
+td:first-child,th:first-child{position:sticky;left:0;z-index:2;background:#f5f7f9}
+td input{border:0;border-radius:0;padding:7px 6px;min-width:82px}
+td:first-child input{min-width:125px}
+.previewHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.previewHead strong{font-size:14px}
+.zoomReadout{font-size:11px;color:var(--muted);min-width:42px;text-align:center}
+.viewport{height:min(72vh,760px);min-height:420px;border:1px solid #d3dae2;border-radius:9px;background:#fff;overflow:hidden;position:relative;touch-action:none}
+.stage{position:absolute;left:50%;top:50%;transform-origin:center center;will-change:transform}
+.stage svg{display:block;background:#fff}
+.hint{font-size:11px;color:var(--muted);margin-top:6px}
+.status{font-size:11px;color:#526170;margin-top:8px;min-height:16px}
+.bad{color:#a51c30}.good{color:#1c6b3a}
+.paletteSwatch{height:14px;border-radius:4px;border:1px solid #cbd3dc;margin-top:5px}
+.rangeRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+details summary{cursor:pointer;font-size:12px;font-weight:700}
+kbd{font-family:ui-monospace,monospace;background:#eef1f4;border:1px solid #d5dbe1;border-radius:4px;padding:1px 4px}
+@media(max-width:1050px){
+ .workspace{grid-template-columns:340px minmax(0,1fr)}
+}
+@media(max-width:800px){
+ .app{padding:7px}
+ .workspace{grid-template-columns:1fr}
+ .previewPanel{position:sticky;top:0}
+ .viewport{height:52vh;min-height:320px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<h1>Research Heatmap Studio</h1>
+<div class="sub">Publication-oriented heatmaps. Data processing and figure generation run locally in your browser.</div>
+</header>
+
+<div class="workspace">
+<section class="controls">
+
+<div class="section">
+<h2>1. Data</h2>
+<div class="row">
+<label style="flex:1">CSV / TSV file<input id="file" type="file" accept=".csv,.tsv,.txt"></label>
+</div>
+<div class="row" style="margin-top:7px">
+<button class="primary" id="loadDemo">Load demo CV%</button>
+<button id="loadPearsonDemo">Pearson demo</button>
+<button id="clearData">Clear</button>
+</div>
+<label style="margin-top:8px">Paste CSV / TSV
+<textarea id="paste"></textarea></label>
+<div class="row" style="margin-top:7px">
+<button class="primary" id="loadPaste">Load pasted data</button>
+<button id="useTable">Apply edited table</button>
+</div>
+<div class="status" id="status"></div>
+</div>
+
+<div class="section">
+<h2>2. Data structure</h2>
+<select id="dataType">
+<option value="matrix">Matrix — first column = parameter labels</option>
+<option value="long">Long format — parameter, group, value</option>
+</select>
+<div class="row" style="margin-top:7px">
+<button id="transpose">Transpose</button>
+</div>
+</div>
+
+<div class="section">
+<h2>3. Editable data</h2>
+<div class="small" style="margin-bottom:6px">Edit any cell directly. Use <b>Apply edited table</b> to redraw.</div>
+<div class="tableWrap"><table id="editor"></table></div>
+</div>
+
+<div class="section">
+<h2>4. Colour</h2>
+<label>Palette<select id="palette">
+<option>Viridis</option><option>Plasma</option><option>Inferno</option><option>Magma</option><option>Cividis</option>
+<option>Blue</option><option>Red</option><option>Green</option><option>Orange</option><option>Purple</option>
+<option>Red-White-Blue</option><option>Brown-White-Blue</option><option>Grayscale</option>
+</select></label>
+<div class="rangeRow" style="margin-top:7px">
+<label>Legend minimum<input id="vmin" type="text" placeholder="Auto"></label>
+<label>Legend maximum<input id="vmax" type="text" placeholder="Auto"></label>
+</div>
+<div class="grid2" style="margin-top:7px">
+<label class="check"><input id="legend" type="checkbox" checked> Legend</label>
+<label class="check"><input id="values" type="checkbox" checked> Cell values</label>
+<label class="check"><input id="borders" type="checkbox" checked> Cell borders</label>
+<label class="check"><input id="zero" type="checkbox"> Centre at zero</label>
+<label style="margin-top:7px">Legend position<select id="legendPos"><option value="auto">Auto — avoid overlap</option><option value="top">Top</option><option value="bottom">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></label>
+<div class="small" style="margin-top:5px">Auto mode detects the label arrangement and places the legend in the clearest available area. Manual positions are also laid out with reserved space.</div>
+</div>
+</div>
+
+<div class="section">
+<h2>5. Label positions</h2>
+<div class="grid2">
+<label>Parameter labels<select id="rowPos"><option value="left">Left</option><option value="right">Right</option></select></label>
+<label>Season / column labels<select id="colPos"><option value="top">Top</option><option value="bottom">Bottom</option></select></label>
+</div>
+<div class="grid2" style="margin-top:7px">
+<label>Parameter distance (px)<input id="rowOffset" type="number" min="4" max="300" value="32"></label>
+<label>Column distance (px)<input id="colOffset" type="number" min="4" max="300" value="34"></label>
+</div>
+<label style="margin-top:7px">Column label rotation (degrees)<input id="rotation" type="range" min="0" max="90" value="45"><span id="rotationVal">45°</span></label>
+<div class="small">Distances are measured from the heatmap edge. The renderer reserves the required label space automatically.</div>
+</div>
+
+<div class="section">
+<h2>6. Typography</h2>
+<div class="grid2">
+<label>Research font<select id="font">
+<option>Arial</option><option>Helvetica</option><option>Times New Roman</option><option>Georgia</option><option>Calibri</option><option>Cambria</option><option>Garamond</option><option>Verdana</option><option>Tahoma</option>
+</select></label>
+<label>Parameter / column size<input id="fontSize" type="number" min="6" max="40" value="15"></label>
+<label>Cell value size<input id="valueSize" type="number" min="6" max="32" value="13"></label>
+<label>Decimal places<input id="decimals" type="number" min="0" max="6" value="2"></label>
+</div>
+<div class="grid2" style="margin-top:7px">
+<label class="check"><input id="labelBold" type="checkbox" checked> Labels bold</label>
+<label class="check"><input id="labelItalic" type="checkbox"> Labels italic</label>
+<label class="check"><input id="valueBold" type="checkbox"> Values bold</label>
+<label class="check"><input id="valueItalic" type="checkbox"> Values italic</label>
+</div>
+</div>
+
+<div class="section">
+<h2>7. Cell geometry</h2>
+<div class="grid2">
+<label>Cell width (px)<input id="cellW" type="number" min="15" max="180" value="72"></label>
+<label>Cell height (px)<input id="cellH" type="number" min="15" max="120" value="52"></label>
+<label>Cell gap (px)<input id="gap" type="number" min="0" max="20" value="0"></label>
+<label>Corner radius (px)<input id="radius" type="number" min="0" max="20" value="0"></label>
+</div>
+</div>
+
+<div class="section">
+<h2>8. Pearson correlation</h2>
+<label class="check"><input id="pearsonMode" type="checkbox"> Use Pearson mode</label>
+<div class="small">Use a square r-value matrix. The app can show the square matrix or one triangle and can estimate p-values from r and n when actual p-values are not supplied.</div>
+<label style="margin-top:7px">Pearson shape<select id="pearsonShape"><option value="square">Square</option><option value="upper">Upper triangle</option><option value="lower">Lower triangle</option></select></label>
+<div class="grid2" style="margin-top:7px">
+<label>Sample size n<input id="pearsonN" type="number" min="3" value="20"><small id="pearsonNHelp">For an r-value matrix, n cannot be mathematically recovered from r alone. Auto-detection is used when the source data contains n metadata.</small></label>
+<label>Annotation<select id="annotation"><option value="none">None</option><option value="stars">Significance stars</option><option value="p">p-value</option><option value="rstars">r + significance stars</option></select></label>
+</div>
+<div class="grid2" style="margin-top:7px">
+<label>Significance threshold<select id="alpha"><option value="0.05">p &lt; 0.05</option><option value="0.01">p &lt; 0.01</option><option value="0.001">p &lt; 0.001</option></select></label>
+<label class="check"><input id="diag" type="checkbox" checked> Show diagonal</label>
+</div>
+<label class="check"><input id="mirror" type="checkbox"> Mirror triangle</label>
+<div class="small" style="margin-top:6px"><b>Significance:</b> * p &lt; 0.05 &nbsp; ** p &lt; 0.01 &nbsp; *** p &lt; 0.001. The diagonal r = 1 is a self-correlation and is never assigned significance stars.</div>
+<div class="small" style="margin-top:6px">Pearson mode automatically uses a −1 to +1 scale unless you enter a manual legend range.</div>
+</div>
+
+<div class="section">
+<h2>9. Preview controls</h2>
+<div class="row">
+<button id="zoomOut">−</button><button id="zoomFit">Fit</button><button id="zoomIn">+</button>
+<span class="zoomReadout" id="zoomReadout">100%</span>
+</div>
+<div class="hint">Mouse/touch: drag to pan. Wheel/pinch: zoom. The preview panel stays visible while settings are scrolled.</div>
+</div>
+
+<div class="section">
+<h2>10. Export</h2>
+<div class="grid2">
+<button class="primary" id="exportPNG">PNG</button>
+<button class="primary" id="exportJPG">JPG</button>
+<button class="primary" id="exportSVG">SVG</button>
+<button class="primary" id="exportPDF">PDF</button>
+</div>
+<div class="small" style="margin-top:7px">Exports use the same SVG geometry shown in the preview; no screenshot of the page is used.</div>
+</div>
+
+</section>
+
+<section class="previewPanel">
+<div class="previewHead"><strong>Preview</strong><div class="row"><span class="zoomReadout" id="zoomReadout2">100%</span></div></div>
+<div class="viewport" id="viewport"><div class="stage" id="stage"></div></div>
+<div class="hint">The white page is the figure canvas. Labels, cells and legend are laid out from exact shared coordinates.</div>
+</section>
+</div>
+</div>
+
+<script>
+"use strict";
+
+const $=id=>document.getElementById(id);
+const state={
+  headers:[], rows:[], dataType:"matrix",
+  palette:"Viridis", vmin:"", vmax:"", legend:true, legendPos:"auto", values:true, borders:true, zero:false,
+  rowPos:"left", colPos:"top", rowOffset:32, colOffset:34, rotation:45,
+  font:"Arial", fontSize:15, valueSize:13, decimals:2, labelBold:true,labelItalic:false,valueBold:false,valueItalic:false,
+  cellW:72,cellH:52,gap:0,radius:0,zoom:1,
+  pearson:false, pearsonShape:"square", pearsonMode:false, pearsonN:20, pearsonNAuto:false, annotation:"none", alpha:0.05, diag:true, mirror:false
+};
+let figure={svg:"",width:900,height:600};
+let pan={x:0,y:0}, dragging=false,last={x:0,y:0};
+
+const palettes={
+Viridis:["#440154","#482878","#3e4989","#31688e","#26828e","#1f9e89","#35b779","#6ece58","#b5de2b","#fde725"],
+Plasma:["#0d0887","#46039f","#7201a8","#9c179e","#bd3786","#d8576b","#ed7953","#fb9f3a","#fdca26","#f0f921"],
+Inferno:["#000004","#1b0c41","#4a0c6b","#781c6d","#a52c60","#cf4446","#ed6925","#fb9b06","#f7d13d","#fcffa4"],
+Magma:["#000004","#180f3d","#440f76","#721f81","#9e2f7f","#cd4071","#ed625a","#fb8861","#fec287","#fcfdbf"],
+Cividis:["#00204c","#173c62","#375b6f","#54756c","#748e62","#96a84e","#b9bd43","#d8d13f","#f0e64a","#fee838"],
+Blue:["#f7fbff","#deebf7","#c6dbef","#9ecae1","#6baed6","#4292c6","#2171b5","#08519c","#08306b"],
+Red:["#fff5f0","#fee0d2","#fcbba1","#fc9272","#fb6a4a","#ef3b2c","#cb181d","#a50f15","#67000d"],
+Green:["#f7fcf5","#e5f5e0","#c7e9c0","#a1d99b","#74c476","#41ab5d","#238b45","#006d2c","#00441b"],
+Orange:["#fff5eb","#fee6ce","#fdd0a2","#fdae6b","#fd8d3c","#f16913","#d94801","#a63603","#7f2704"],
+Purple:["#fcfbfd","#efedf5","#dadaeb","#bcbddc","#9e9ac8","#807dba","#6a51a3","#54278f","#3f007d"],
+"Red-White-Blue":["#b2182b","#d6604d","#f4a582","#fddbc7","#f7f7f7","#d1e5f0","#92c5de","#4393c3","#2166ac"],
+"Brown-White-Blue":["#8c510a","#bf812d","#dfc27d","#f6e8c3","#f5f5f5","#c7eae5","#80cdc1","#35978f","#01665e"],
+Grayscale:["#111","#333","#555","#777","#999","#bbb","#ccc","#ddd","#eee","#fff"]
+};
+
+function esc(s){return String(s??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m]));}
+function parseDelimited(text){
+  text=text.replace(/^\uFEFF/,"").trim();
+  if(!text)return {headers:[],rows:[],metaN:null};
+  const lines=text.split(/\r?\n/).filter(x=>x.trim()!=="");
+  let metaN=null, dataLines=[];
+  for(const line of lines){
+    const m=line.trim().match(/^#\s*(?:n|sample\s*size|sample\s*count)\s*[:=]\s*(\d+)\s*$/i);
+    if(m){metaN=Number(m[1]);continue;}
+    dataLines.push(line);
+  }
+  const delim=dataLines.some(x=>x.includes("\t"))?"\t":",";
+  const parseLine=line=>{
+    const out=[];let cur="",q=false;
+    for(let i=0;i<line.length;i++){const ch=line[i];
+      if(ch==='"'){if(q&&line[i+1]==='"'){cur+='"';i++;}else q=!q;}
+      else if(ch===delim&&!q){out.push(cur.trim());cur="";} else cur+=ch;
+    } out.push(cur.trim()); return out;
+  };
+  const a=dataLines.map(parseLine); if(!a.length)return {headers:[],rows:[],metaN};
+  const headers=a[0];
+  const rows=a.slice(1).map(r=>{while(r.length<headers.length)r.push("");return r.slice(0,headers.length)});
+  const kept=[];
+  for(const r of rows){
+    const key=String(r[0]??"").trim().toLowerCase().replace(/[^a-z]/g,"");
+    if((key==='n'||key==='samplesize'||key==='samplecount')&&Number.isInteger(Number(r[1]))&&Number(r[1])>=3) metaN=Number(r[1]);
+    else kept.push(r);
+  }
+  return {headers,rows:kept,metaN};
+}
+function toCSV(){
+  return [state.headers,...state.rows].map(r=>r.map(x=>{
+    const s=String(x??"");return /[",\t\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+  }).join(",")).join("\n");
+}
+function setStatus(msg,ok=true){$("status").textContent=msg;$("status").className="status "+(ok?"good":"bad");}
+function loadData(headers,rows,metaN=null){
+  state.headers=headers.map(x=>String(x));
+  state.rows=rows.map(r=>r.slice(0,headers.length).map(x=>String(x??"")));
+  if(Number.isInteger(metaN)&&metaN>=3){state.pearsonN=metaN;state.pearsonNAuto=true;$("pearsonN").value=metaN;} else {state.pearsonNAuto=false;}
+  const labs=state.rows.map(r=>String(r[0]).trim().toLowerCase());
+  const cols=state.headers.slice(1).map(x=>String(x).trim().toLowerCase());
+  const square=state.rows.length===cols.length && labs.length===cols.length && labs.every((x,i)=>x===cols[i]);
+  state.pearson=square && state.pearsonMode;
+  if(square && !state.pearsonMode && labs.length>=3){
+    const diagOK=state.rows.every((r,i)=>Math.abs(Number(r[i+1])-1)<1e-9);
+    const bounded=state.rows.every(r=>r.slice(1).every(x=>Number.isFinite(Number(x))&&Math.abs(Number(x))<=1));
+    if(diagOK&&bounded) state.pearson=true;
+  }
+  $("pearsonMode").checked=state.pearson;
+  renderEditor();renderFigure();
+  setStatus(`Loaded ${state.rows.length} rows × ${state.headers.length-1} data columns.`);
+}
+function renderEditor(){
+  const t=$("editor"); if(!state.headers.length){t.innerHTML="";return;}
+  let h="<thead><tr>"+state.headers.map(x=>`<th>${esc(x)}</th>`).join("")+"</tr></thead><tbody>";
+  state.rows.forEach((r,i)=>{
+    h+="<tr>"+state.headers.map((_,j)=>`<td><input data-r="${i}" data-c="${j}" value="${esc(r[j]??"")}"></td>`).join("")+"</tr>";
+  });
+  t.innerHTML=h+"</tbody>";
+  t.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",e=>{
+    state.rows[+e.target.dataset.r][+e.target.dataset.c]=e.target.value;
+  }));
+}
+function demoCSV(){
+return `Parameter,Winter SW,Winter BW,Pre-Monsoon SW,Pre-Monsoon BW,Monsoon SW,Monsoon BW,Post-Monsoon SW,Post-Monsoon BW
+Temperature,8.42,7.91,12.35,10.82,15.64,13.27,9.18,8.76
+pH,2.31,2.74,3.18,3.52,4.27,4.63,2.86,3.11
+EC,18.52,16.84,22.73,20.41,28.65,25.38,19.47,18.92
+Salinity,21.36,19.82,25.41,23.67,31.28,28.94,22.17,20.86
+Turbidity,38.74,42.15,51.32,47.86,64.28,59.73,44.16,41.82`;
+}
+function pearsonDemo(){
+return `Parameter,pH,EC,Salinity,Turbidity,DO,BOD
+pH,1,0.62,0.55,-0.31,-0.48,0.39
+EC,0.62,1,0.86,0.44,-0.59,0.51
+Salinity,0.55,0.86,1,0.37,-0.63,0.42
+Turbidity,-0.31,0.44,0.37,1,-0.71,0.66
+DO,-0.48,-0.59,-0.63,-0.71,1,-0.58
+BOD,0.39,0.51,0.42,0.66,-0.58,1`;
+}
+
+function hexToRgb(h){h=h.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
+function rgbToHex(r,g,b){return "#"+[r,g,b].map(x=>Math.round(x).toString(16).padStart(2,"0")).join("")}
+function colorAt(v,min,max,name){
+  const p=palettes[name]||palettes.Viridis;
+  if(!Number.isFinite(v))return "#ffffff";
+  let t=(v-min)/(max-min||1);t=Math.max(0,Math.min(1,t));
+  const x=t*(p.length-1),i=Math.min(p.length-2,Math.floor(x)),f=x-i;
+  const a=hexToRgb(p[i]),b=hexToRgb(p[i+1]);
+  return rgbToHex(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f);
+}
+function luminance(hex){const [r,g,b]=hexToRgb(hex).map(x=>x/255);const f=x=>x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4);return .2126*f(r)+.7152*f(g)+.0722*f(b)}
+function fmt(v){return Number.isFinite(v)?v.toFixed(state.decimals):""}
+function erf(x){const s=x<0?-1:1; x=Math.abs(x); const a1=.254829592,a2=-.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=.3275911;const t=1/(1+p*x);return s*(1-(((((a5*t+a4)*t)+a3)*t+a2)*t+a1)*t*Math.exp(-x*x));}
+function logGamma(z){const c=[676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.984369578019572e-6,1.5056327351493116e-7];if(z<0.5)return Math.log(Math.PI)-Math.log(Math.sin(Math.PI*z))-logGamma(1-z);z-=1;let x=0.9999999999998099;for(let i=0;i<c.length;i++)x+=c[i]/(z+i+1);const t=z+c.length-.5;return .5*Math.log(2*Math.PI)+(z+.5)*Math.log(t)-t+Math.log(x)}
+function betacf(a,b,x){const MAX=200,EPS=3e-8,FPMIN=1e-30;let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs(d)<FPMIN)d=FPMIN;d=1/d;let h=d;for(let m=1;m<=MAX;m++){let m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<FPMIN)d=FPMIN;c=1+aa/c;if(Math.abs(c)<FPMIN)c=FPMIN;d=1/d;h*=d*c;aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<FPMIN)d=FPMIN;c=1+aa/c;if(Math.abs(c)<FPMIN)c=FPMIN;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<EPS)break}return h}
+function regBeta(x,a,b){if(x<=0)return 0;if(x>=1)return 1;const bt=Math.exp(logGamma(a+b)-logGamma(a)-logGamma(b)+a*Math.log(x)+b*Math.log(1-x));if(x<(a+1)/(a+b+2))return bt*betacf(a,b,x)/a;return 1-bt*betacf(b,a,1-x)/b}
+function pearsonP(r,n){if(!Number.isFinite(r)||n<3)return NaN;if(Math.abs(r)>=1)return 0;const df=n-2,t=Math.abs(r)*Math.sqrt(df/(1-r*r));return regBeta(df/(df+t*t),df/2,.5)}
+function stars(p,alpha){if(!Number.isFinite(p)||p>=alpha)return "";if(p<.001&&alpha<=.05)return "***";if(p<.01&&alpha<=.05)return "**";return "*"}
+function updatePearsonNUI(){
+  const el=$("pearsonN"), help=$("pearsonNHelp");
+  if(state.pearsonNAuto){
+    el.value=state.pearsonN;
+    help.innerHTML="<b>Auto-detected n = "+state.pearsonN+".</b> Number of paired observations used for the Pearson test.";
+  } else {
+    help.innerHTML="A correlation matrix alone cannot contain n. Add <b># n=20</b> or a row <b>n,20</b> to the input for automatic detection; otherwise enter n manually.";
+  }
+}
+
+function applyPearsonAutoLayout(){
+  if(!$('pearsonMode').checked) return;
+  const shape=$('pearsonShape').value;
+  const target = shape==='upper' ? {row:'right',col:'top'} : shape==='lower' ? {row:'left',col:'bottom'} : {row:'left',col:'top'};
+  $('rowPos').value=target.row;
+  $('colPos').value=target.col;
+  updatePearsonNUI();
+}
+
+function detectNMetadata(){
+  // Supported metadata conventions: a first-cell/row label of n or sample size,
+  // followed by a numeric value in the first data column.
+  if(!state.rows.length) return null;
+  for(const r of state.rows){
+    const key=String(r[0]??'').trim().toLowerCase().replace(/[^a-z]/g,'');
+    if(key==='n' || key==='samplesize' || key==='samplecount'){
+      const candidate=Number(r[1]);
+      if(Number.isInteger(candidate)&&candidate>=3) return candidate;
+    }
+  }
+  return null;
+}
+
+function getOpts(){
+  state.palette=$("palette").value;state.vmin=$("vmin").value.trim();state.vmax=$("vmax").value.trim();
+  state.legend=$("legend").checked;state.legendPos=$("legendPos").value;state.values=$("values").checked;state.borders=$("borders").checked;state.zero=$("zero").checked;
+  state.rowPos=$("rowPos").value;state.colPos=$("colPos").value;state.rowOffset=+$("rowOffset").value||32;state.colOffset=+$("colOffset").value||34;state.rotation=+$("rotation").value;
+  state.font=$("font").value;state.fontSize=+$("fontSize").value||15;state.valueSize=+$("valueSize").value||13;state.decimals=+$("decimals").value||0;
+  state.labelBold=$("labelBold").checked;state.labelItalic=$("labelItalic").checked;state.valueBold=$("valueBold").checked;state.valueItalic=$("valueItalic").checked;
+  state.cellW=+$("cellW").value||72;state.cellH=+$("cellH").value||52;state.gap=+$("gap").value||0;state.radius=+$("radius").value||0;
+  state.pearson=$("pearsonMode").checked;state.pearsonShape=$("pearsonShape").value;if(!state.pearsonNAuto)state.pearsonN=+$("pearsonN").value||20;state.annotation=$("annotation").value;state.alpha=+$("alpha").value;state.diag=$("diag").checked;state.mirror=$("mirror").checked;
+}
+function figureModel(){
+  const headers=state.headers.slice(1);
+  const raw=state.rows.map(r=>r.slice(1).map(x=>Number(String(x).replace(/,/g,""))));
+  let vals=raw.flat().filter(Number.isFinite);
+  let min=state.vmin!==""?Number(state.vmin):(state.pearson?-1:Math.min(...vals));
+  let max=state.vmax!==""?Number(state.vmax):(state.pearson?1:Math.max(...vals));
+  if(state.zero){const z=Math.max(Math.abs(min),Math.abs(max));min=-z;max=z;}
+  const nR=state.rows.length,nC=headers.length;
+  const gap=state.gap;
+  const gridW=nC*state.cellW+(nC-1)*gap,gridH=nR*state.cellH+(nR-1)*gap;
+  const fs=state.fontSize, rad=state.rotation*Math.PI/180;
+  const maxColChars=Math.max(1,...headers.map(x=>String(x).length));
+  const textW=maxColChars*fs*.62;
+  const rotatedExtent=Math.abs(Math.sin(rad))*textW+Math.abs(Math.cos(rad))*fs+10;
+  const rowLabelWidth=Math.max(60,Math.max(1,...state.rows.map(r=>String(r[0]).length))*fs*.62+10);
+  const rowLabelBand=rowLabelWidth+state.rowOffset+12;
+  const colLabelBand=rotatedExtent+state.colOffset+12;
+  const hLegendW=Math.max(180,Math.min(Math.max(180,gridW*.68),gridW));
+  const hLegendH=14, hLegendBlockH=34, hLegendBlockW=hLegendW+92;
+  const vLegendW=16, vLegendH=Math.max(120,Math.min(gridH*.68,gridH)), vLegendBlockW=76, vLegendBlockH=vLegendH+34;
+
+  // Layout engine: labels and legend occupy explicit reserved bands.
+  // Auto legend is always placed on the opposite side from the column labels.
+  let lp=state.legendPos||"auto";
+  if(lp==="auto") lp=state.colPos==="bottom"?"top":"bottom";
+
+  let left=state.rowPos==="left"?rowLabelBand:24;
+  let right=state.rowPos==="right"?rowLabelBand:24;
+  let top=state.colPos==="top"?colLabelBand:24;
+  let bottom=state.colPos==="bottom"?colLabelBand:24;
+
+  if(state.legend){
+    if(lp==="top") top+=hLegendBlockH+10;
+    if(lp==="bottom") bottom+=hLegendBlockH+10;
+    if(lp==="left") left+=vLegendBlockW+10;
+    if(lp==="right") right+=vLegendBlockW+10;
+  }
+
+  const leftGrid=left, topGrid=top;
+  let legendX=0,legendY=0,legendW=0,legendH=0,legendVertical=false;
+  if(state.legend){
+    if(lp==="top"){
+      legendW=hLegendW;legendH=hLegendH;legendX=leftGrid+(gridW-legendW)/2;legendY=8;
+    }else if(lp==="bottom"){
+      legendW=hLegendW;legendH=hLegendH;legendX=leftGrid+(gridW-legendW)/2;legendY=topGrid+gridH+8;
+    }else if(lp==="left"){
+      legendVertical=true;legendW=vLegendW;legendH=vLegendH;legendX=8;legendY=topGrid+(gridH-legendH)/2;
+    }else{
+      legendVertical=true;legendW=vLegendW;legendH=vLegendH;legendX=leftGrid+gridW+8;legendY=topGrid+(gridH-legendH)/2;
+    }
+  }
+  // Final canvas dimensions include every reserved band, including the legend.
+  const width=Math.max(1,leftGrid+gridW+right);
+  const height=Math.max(1,topGrid+gridH+bottom);
+  if(state.legend){
+    // Clamp the legend to the canvas after all dimensions are known.
+    legendX=Math.max(4,Math.min(legendX,width-legendW-4));
+    legendY=Math.max(4,Math.min(legendY,height-legendH-4));
+  }
+  return {headers,raw,min,max,nR,nC,gap,gridW,gridH,left:leftGrid,top:topGrid,width,height,legendX,legendY,legendW,legendH,legendVertical,legendPos:lp,fs,rowLabelBand,colLabelBand};
+}
+function svgFigure(){
+  const m=figureModel();
+  const escXml=esc;
+  const fontFamily=state.font.includes(" ")?`'${state.font}'`:state.font;
+  const labelStyle=`font-family:${fontFamily};font-size:${state.fontSize}px;font-weight:${state.labelBold?700:400};font-style:${state.labelItalic?"italic":"normal"};fill:#17212b`;
+  const valueStyle=`font-family:${fontFamily};font-size:${state.valueSize}px;font-weight:${state.valueBold?700:400};font-style:${state.valueItalic?"italic":"normal"}`;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${m.width}" height="${m.height}" viewBox="0 0 ${m.width} ${m.height}">`;
+  s+=`<rect width="100%" height="100%" fill="#fff"/>`;
+  // Column labels: centers are computed from the exact cell centers.
+  m.headers.forEach((h,c)=>{
+    const x=m.left+c*(state.cellW+state.gap)+state.cellW/2;
+    const y=state.colPos==="top"?m.top-state.colOffset:m.top+m.gridH+state.colOffset+state.fontSize;
+    const angle=state.colPos==="top"?-state.rotation:state.rotation;
+    s+=`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${angle} ${x} ${y})" style="${labelStyle}">${escXml(h)}</text>`;
+  });
+  // Cells and row labels. Row label y is the exact center of each corresponding cell.
+  m.raw.forEach((r,i)=>{
+    const cy=m.top+i*(state.cellH+state.gap)+state.cellH/2;
+    const labelX=state.rowPos==="left"?m.left-state.rowOffset:m.left+m.gridW+state.rowOffset;
+    s+=`<text x="${labelX}" y="${cy}" text-anchor="${state.rowPos==="left"?"end":"start"}" dominant-baseline="middle" style="${labelStyle}">${escXml(state.rows[i][0])}</text>`;
+    r.forEach((v,j)=>{
+      const x=m.left+j*(state.cellW+state.gap),y=m.top+i*(state.cellH+state.gap);
+      const fill=colorAt(v,m.min,m.max,state.palette);
+      const txt=luminance(fill)<.46?"#fff":"#111";
+      let show=true;
+      if(state.pearson){
+        const diag=i===j;
+        if(state.pearsonShape==="upper"&&i>j)show=false;
+        if(state.pearsonShape==="lower"&&i<j)show=false;
+        if(state.mirror && state.pearsonShape!=="square") show=true;
+        if(!state.diag&&diag)show=false;
+      }
+      if(!show) s+=`<rect x="${x}" y="${y}" width="${state.cellW}" height="${state.cellH}" fill="#fff" stroke="none"/>`;
+      else{
+        s+=`<rect x="${x}" y="${y}" width="${state.cellW}" height="${state.cellH}" rx="${state.radius}" fill="${fill}" ${state.borders?`stroke="#d9dfe5" stroke-width="1"`:`stroke="none"`}/>`;
+        if((state.values||state.pearson&&state.annotation!=="none")&&Number.isFinite(v)){
+          let label=fmt(v);
+          if(state.pearson&&state.annotation!=="none"){
+            // The diagonal is a self-correlation (r = 1), not a hypothesis test.
+            // Never show significance stars on the diagonal, and do not report
+            // a calculated p-value of 0 for it.
+            const isDiag = i===j;
+            if(isDiag){
+              if(state.annotation==="stars") label="";
+              else if(state.annotation==="p") label="—";
+              else if(state.annotation==="rstars") label=fmt(v);
+              else label=fmt(v);
+            } else {
+              const p=pearsonP(v,state.pearsonN);
+              if(state.annotation==="stars") label=stars(p,state.alpha);
+              else if(state.annotation==="p") label=p.toExponential(2);
+              else if(state.annotation==="rstars") label=fmt(v)+(stars(p,state.alpha)?` ${stars(p,state.alpha)}`:"");
+            }
+          }
+          s+=`<text x="${x+state.cellW/2}" y="${y+state.cellH/2}" text-anchor="middle" dominant-baseline="middle" fill="${txt}" style="${valueStyle}">${escXml(label)}</text>`;
+        }
+      }
+    });
+  });
+  if(state.legend){
+    const lx=m.legendX, ly=m.legendY, lw=m.legendW, lh=m.legendH;
+    const gid="grad";
+    const p=palettes[state.palette]||palettes.Viridis;
+    s+=`<defs><linearGradient id="${gid}" x1="${m.legendVertical?0:0}" x2="${m.legendVertical?0:1}" y1="${m.legendVertical?1:0}" y2="${m.legendVertical?0:0}">${p.map((c,i)=>`<stop offset="${i/(p.length-1)*100}%" stop-color="${c}"/>`).join("")}</linearGradient></defs>`;
+    if(!m.legendVertical){
+      const labelY=ly+lh/2;
+      s+=`<text x="${lx-10}" y="${labelY}" text-anchor="end" dominant-baseline="middle" style="${labelStyle};font-weight:400">${escXml(fmt(m.min))}</text>`;
+      s+=`<rect x="${lx}" y="${ly}" width="${lw}" height="${lh}" fill="url(#${gid})" stroke="#bfc7d0" stroke-width="1"/>`;
+      s+=`<text x="${lx+lw+10}" y="${labelY}" text-anchor="start" dominant-baseline="middle" style="${labelStyle};font-weight:400">${escXml(fmt(m.max))}</text>`;
+    }else{
+      const labelX=lx+lw+8;
+      s+=`<rect x="${lx}" y="${ly}" width="${lw}" height="${lh}" fill="url(#${gid})" stroke="#bfc7d0" stroke-width="1"/>`;
+      s+=`<text x="${labelX}" y="${ly}" text-anchor="start" dominant-baseline="middle" style="${labelStyle};font-weight:400">${escXml(fmt(m.max))}</text>`;
+      s+=`<text x="${labelX}" y="${ly+lh}" text-anchor="start" dominant-baseline="middle" style="${labelStyle};font-weight:400">${escXml(fmt(m.min))}</text>`;
+    }
+  }
+  s+="</svg>"; return s;
+}
+function renderFigure(){
+  getOpts();
+  figure={svg:svgFigure(),...(()=>{const m=figureModel();return {width:m.width,height:m.height}})()};
+  $("stage").innerHTML=figure.svg;
+  applyZoom();
+}
+function applyZoom(){
+  const stage=$("stage");
+  stage.style.width=figure.width+"px";stage.style.height=figure.height+"px";
+  stage.style.transform=`translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px)) scale(${state.zoom})`;
+  $("zoomReadout").textContent=Math.round(state.zoom*100)+"%";
+  $("zoomReadout2").textContent=Math.round(state.zoom*100)+"%";
+}
+function fitZoom(){
+  const vp=$("viewport"),pad=24;
+  const z=Math.min((vp.clientWidth-pad)/figure.width,(vp.clientHeight-pad)/figure.height);
+  state.zoom=Math.max(.1,Math.min(4,z));pan={x:0,y:0};applyZoom();
+}
+function scheduleRender(){clearTimeout(scheduleRender.t);scheduleRender.t=setTimeout(renderFigure,20)}
+function exportRaster(kind){
+  const img=new Image();
+  const url=URL.createObjectURL(new Blob([figure.svg],{type:"image/svg+xml;charset=utf-8"}));
+  img.onload=()=>{
+    const scale=2;
+    const c=document.createElement("canvas");c.width=Math.ceil(figure.width*scale);c.height=Math.ceil(figure.height*scale);
+    const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
+    URL.revokeObjectURL(url);
+    c.toBlob(blob=>downloadBlob(blob,`research-heatmap.${kind}`),kind==="jpg"?"image/jpeg":"image/png",.95);
+  };
+  img.onerror=()=>setStatus("Export failed: browser could not render the SVG.",false);
+  img.src=url;
+}
+function downloadBlob(blob,name){
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+function exportSVG(){downloadBlob(new Blob([figure.svg],{type:"image/svg+xml;charset=utf-8"}),"research-heatmap.svg")}
+function exportPDF(){
+  const img=new Image();
+  const url=URL.createObjectURL(new Blob([figure.svg],{type:"image/svg+xml;charset=utf-8"}));
+  img.onload=()=>{
+    try{
+      const scale=2;
+      const c=document.createElement("canvas");
+      c.width=Math.max(1,Math.ceil(figure.width*scale));
+      c.height=Math.max(1,Math.ceil(figure.height*scale));
+      const ctx=c.getContext("2d");
+      ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);
+      const b64=c.toDataURL("image/jpeg",.96).split(",")[1];
+      const bin=atob(b64), jpg=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)jpg[i]=bin.charCodeAt(i);
+      const W=figure.width,H=figure.height;
+      const stream=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+      const ascii=x=>new TextEncoder().encode(x);
+      const obj1=ascii(`1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n`);
+      const obj2=ascii(`2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n`);
+      const obj3=ascii(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>\nendobj\n`);
+      const obj4=ascii(`4 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`);
+      const pre5=ascii(`5 0 obj\n<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);
+      const post5=ascii(`\nendstream\nendobj\n`);
+      const header=ascii("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+      const chunks=[header,obj1,obj2,obj3,obj4,pre5,jpg,post5];
+      let pos=0,offs=[0];
+      for(let i=0;i<chunks.length;i++)pos+=chunks[i].length;
+      // Compute object offsets from the exact byte chunks.
+      offs[1]=header.length;
+      offs[2]=offs[1]+obj1.length;
+      offs[3]=offs[2]+obj2.length;
+      offs[4]=offs[3]+obj3.length;
+      offs[5]=offs[4]+obj4.length;
+      const xref=header.length+obj1.length+obj2.length+obj3.length+obj4.length+pre5.length+jpg.length+post5.length;
+      let trailer=`xref\n0 6\n0000000000 65535 f \n`;
+      for(let i=1;i<=5;i++)trailer+=String(offs[i]).padStart(10,"0")+" 00000 n \n";
+      trailer+=`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+      chunks.push(ascii(trailer));
+      const total=chunks.reduce((n,a)=>n+a.length,0),out=new Uint8Array(total);let at=0;
+      for(const a of chunks){out.set(a,at);at+=a.length;}
+      downloadBlob(new Blob([out],{type:"application/pdf"}),"research-heatmap.pdf");
+      setStatus("PDF exported successfully.");
+    }catch(err){URL.revokeObjectURL(url);setStatus("PDF export failed: "+err.message,false)}
+  };
+  img.onerror=()=>{URL.revokeObjectURL(url);setStatus("PDF export failed: browser could not render the SVG.",false)};
+  img.src=url;
+}
+// events
+$("loadDemo").onclick=()=>{state.pearson=false;const p=parseDelimited(demoCSV());loadData(p.headers,p.rows,p.metaN);};
+$("loadPearsonDemo").onclick=()=>{state.pearsonMode=true;state.pearson=true;$("pearsonMode").checked=true;const p=parseDelimited(pearsonDemo());loadData(p.headers,p.rows,p.metaN);$("pearsonShape").value="square";};
+$("clearData").onclick=()=>{state.headers=[];state.rows=[];$("editor").innerHTML="";$("stage").innerHTML="";setStatus("Data cleared.");};
+$("loadPaste").onclick=()=>{try{const p=parseDelimited($("paste").value);if(!p.headers.length)throw Error("No data found");state.pearson=false;loadData(p.headers,p.rows,p.metaN);}catch(e){setStatus(e.message,false)}};
+$("useTable").onclick=()=>{renderFigure();setStatus("Edited table applied.");};
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const p=parseDelimited(String(rd.result));state.pearson=false;loadData(p.headers,p.rows)}catch(err){setStatus("Could not read file.",false)}};rd.readAsText(f)};
+$("transpose").onclick=()=>{
+  if(!state.headers.length)return;
+  const all=[state.headers,...state.rows],t=all[0].map((_,j)=>all.map(r=>r[j]??""));
+  state.headers=t[0];state.rows=t.slice(1);renderEditor();renderFigure();
+};
+["pearsonMode","dataType","palette","vmin","vmax","legend","legendPos","values","borders","zero","rowPos","colPos","rowOffset","colOffset","rotation","font","fontSize","valueSize","decimals","labelBold","labelItalic","valueBold","valueItalic","cellW","cellH","gap","radius","pearsonShape","pearsonN","annotation","alpha","diag","mirror"].forEach(id=>{
+  $(id).addEventListener("input",()=>{if(id==="rotation")$("rotationVal").textContent=$(id).value+"°";if(id==="pearsonShape"||id==="pearsonMode")applyPearsonAutoLayout();scheduleRender()});
+  $(id).addEventListener("change",()=>{if(id==="pearsonShape"||id==="pearsonMode")applyPearsonAutoLayout();scheduleRender()});
+});
+$("zoomIn").onclick=()=>{state.zoom=Math.min(4,state.zoom*1.2);applyZoom()};
+$("zoomOut").onclick=()=>{state.zoom=Math.max(.1,state.zoom/1.2);applyZoom()};
+$("zoomFit").onclick=fitZoom;
+$("exportPNG").onclick=()=>exportRaster("png");
+$("exportJPG").onclick=()=>exportRaster("jpg");
+$("exportSVG").onclick=exportSVG;
+$("exportPDF").onclick=exportPDF;
+
+$("viewport").addEventListener("pointerdown",e=>{dragging=true;last={x:e.clientX,y:e.clientY};$("viewport").setPointerCapture(e.pointerId)});
+$("viewport").addEventListener("pointermove",e=>{if(!dragging)return;pan.x+=e.clientX-last.x;pan.y+=e.clientY-last.y;last={x:e.clientX,y:e.clientY};applyZoom()});
+$("viewport").addEventListener("pointerup",()=>dragging=false);
+$("viewport").addEventListener("pointercancel",()=>dragging=false);
+$("viewport").addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.1,Math.min(4,state.zoom*(e.deltaY<0?1.1:.9)));applyZoom()},{passive:false});
+
+$("paste").value=demoCSV();
+const p=parseDelimited(demoCSV());loadData(p.headers,p.rows,p.metaN);applyPearsonAutoLayout();updatePearsonNUI();fitZoom();
+</script>
+</body>
+</html>
